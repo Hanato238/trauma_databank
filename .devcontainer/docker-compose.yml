@@ -1,24 +1,35 @@
-# claude 関数用汎用テンプレート
-# name と container_name は `claude` 関数が (Get-Item .).Name（ディレクトリ名）で参照する。
-# このテンプレートをコピーして使う際はプロジェクトのディレクトリ名に合わせること。
+# trauma_databank
+# 共通部分（ports・seccomp・claude-home・共通プラグイン・CLAUDE.md・hook・agy 設定・共通 env・Orca/SSH）は
+# ../../.container/base.yml にある。ここは trauma_databank 固有の差分だけ。
+# .devcontainer/zellij-layout.kdl を COPY するので build の context は .devcontainer（.）。
+# name と container_name は `llm` 関数が (Get-Item .).Name（ディレクトリ名）で参照する。
 
 name: trauma_databank
 
 services:
   node:
-    build:
-      context: ..
-      dockerfile: .devcontainer/Dockerfile
-    user: node
+    extends:
+      file: ../../.container/base.yml
+      service: node
     container_name: trauma_databank
+    build:
+      context: .
+      dockerfile_inline: |
+        ARG BASE_IMAGE
+        FROM $${BASE_IMAGE}
+        USER root
+
+        COPY --chown=node:node zellij-layout.kdl /home/node/.config/zellij/layouts/default.kdl
+
+        USER node
     volumes:
       - ..:/workspace:cached
       - .:/workspace/.devcontainer:ro
       - ../.mcp.json:/workspace/.mcp.json:ro
-      - /c/USERS/${USERNAME}/.gemini:/home/node/.gemini
-    working_dir: /workspace
-    command: ["sleep", "infinity"]
+      - ./managed-settings.json:/etc/claude-code/managed-settings.json:ro
     environment:
-      - ANTHROPIC_API_KEY
-      - ANTIGRAVITY_API_KEY
-      - PROJECT_NAME=${COMPOSE_PROJECT_NAME}
+      - GITHUB_MCP_PAT=${GITHUB_MCP_PAT_TRAUMA_DATABANK}
+
+# extends ではトップレベルの volumes が継承されないため必須。
+volumes:
+  claude-home:
