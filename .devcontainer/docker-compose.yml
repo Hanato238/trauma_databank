@@ -29,6 +29,8 @@ services:
       - ./managed-settings.json:/etc/claude-code/managed-settings.json:ro
     environment:
       - GITHUB_MCP_PAT=${GITHUB_MCP_PAT_TRAUMA_DATABANK}
+      # gh（Orca のタスク表示）も github MCP と同じ PAT を使う。
+      - GH_TOKEN=${GITHUB_MCP_PAT_TRAUMA_DATABANK}
 
 # extends ではトップレベルの volumes が継承されないため必須。
 volumes:
