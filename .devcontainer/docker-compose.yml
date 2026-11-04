@@ -36,3 +36,5 @@ services:
 volumes:
   claude-home:
   gemini-home:
+  orca-home:
+  orca-remote:
