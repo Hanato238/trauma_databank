@@ -55,3 +55,7 @@ raw_images/
 *.webp
 *.svg
 *.ico
+
+# Claude の引き継ぎメモ
+.claude/handoff.md
+.claude/handoff.prev.md
