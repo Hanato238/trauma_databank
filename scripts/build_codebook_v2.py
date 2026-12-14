@@ -23,10 +23,11 @@ import argparse
 import json
 from pathlib import Path
 
-MERGED_DIR   = Path("/workspace/output/merged")
-CODEBOOK_DIR = Path("/workspace/output/codebook/json")
-STAGE1_DIR   = Path("/workspace/output/codebook_v2/stage1")
-OUTPUT_DIR   = Path("/workspace/output/codebook_v2/json")
+PROJECT_ROOT = Path(__file__).parent.parent
+MERGED_DIR   = PROJECT_ROOT / "output" / "merged"
+CODEBOOK_DIR = PROJECT_ROOT / "output" / "codebook" / "json"
+STAGE1_DIR   = PROJECT_ROOT / "output" / "codebook_v2" / "stage1"
+OUTPUT_DIR   = PROJECT_ROOT / "output" / "codebook_v2" / "json"
 
 BODY_PART_NAMES = {
     "head":      "Head / 頭部",
