@@ -4,46 +4,66 @@
       "type": "stdio",
       "command": "npx",
       "args": [
+        "-y",
         "@modelcontextprotocol/server-filesystem"
-      ],
-      "env": {}
+      ]
     },
     "memory": {
       "type": "stdio",
       "command": "npx",
       "args": [
+        "-y",
         "@modelcontextprotocol/server-memory"
-      ],
-      "env": {}
+      ]
     },
     "sequential-thinking": {
       "type": "stdio",
       "command": "npx",
       "args": [
+        "-y",
         "@modelcontextprotocol/server-sequential-thinking"
-      ],
-      "env": {}
+      ]
     },
     "fetch": {
       "type": "stdio",
       "command": "uvx",
       "args": [
         "mcp-server-fetch"
-      ],
-      "env": {}
+      ]
     },
     "git": {
       "type": "stdio",
       "command": "uvx",
       "args": [
         "mcp-server-git"
-      ],
-      "env": {}
+      ]
     },
-    "gemini-cli": {
+    "github": {
       "type": "stdio",
-      "command": "npx",
-      "args": ["gemini-mcp-tool"]
+      "command": "github-mcp-server",
+      "args": [
+        "stdio"
+      ],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_MCP_PAT}",
+        "GITHUB_TOOLS": "issue_read,list_issues,search_issues,issue_write,add_issue_comment,search_repositories"
+      }
+    },
+    "agy-bridge": {
+      "type": "stdio",
+      "command": "env",
+      "args": [
+        "-i",
+        "HOME=/home/node",
+        "PATH=/usr/local/bin:/usr/bin:/bin",
+        "ANTIGRAVITY_API_KEY=${ANTIGRAVITY_API_KEY}",
+        "AGY_MAX_OUTPUT_CHARS=8000",
+        "AGY_SANDBOX=true",
+        "npx",
+        "-y",
+        "agy-bridge"
+      ],
+      "timeout": 600000
     }
   }
 }

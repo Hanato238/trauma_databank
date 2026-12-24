@@ -28,8 +28,9 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).parent / ".env")
 
-IMAGES_DIR  = Path("/workspace/output/renamed")
-RESULTS_DIR = Path("/workspace/output/results_renamed")
+PROJECT_ROOT = Path(__file__).parent.parent
+IMAGES_DIR  = PROJECT_ROOT / "output" / "renamed"
+RESULTS_DIR = PROJECT_ROOT / "output" / "results_renamed"
 
 # スキップ対象のディレクトリ（接頭辞で判定）
 SKIP_DIRS = {"00_intro", "99_index"}

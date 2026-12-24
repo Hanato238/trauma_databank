@@ -37,6 +37,7 @@ scripts/
   build_codebook_v2.py  [3] コードブック v2 生成
   jtdb_collector.py     [4] JTDB 患者情報収集（対話）
   jtdb_ais_coder.py     [5] AIS コード付与・ISS/TRISS 計算（対話）
+  jtdb_code_search.py   AIS コード意味検索（スタンドアロン、Gemini Embedding）
 ```
 
 ---
@@ -48,7 +49,6 @@ JTDB 登録票（全 7 セクション・約 90 フィールド）に沿って�
 ```bash
 uv run scripts/jtdb_collector.py                       # 新規セッション
 uv run scripts/jtdb_collector.py --resume <session_id> # セッション再開
-uv run scripts/jtdb_collector.py --json                # NanoClaw スキル用（JSON stdin/stdout）
 ```
 
 | 出力 | パス |
@@ -270,7 +270,8 @@ workspace/
 │   ├── merge_results.py          # [2] OCR 結果統合
 │   ├── build_codebook_v2.py      # [3] コードブック v2 生成
 │   ├── jtdb_collector.py         # [4] 患者情報収集
-│   └── jtdb_ais_coder.py         # [5] AIS コード付与・ISS/TRISS
+│   ├── jtdb_ais_coder.py         # [5] AIS コード付与・ISS/TRISS
+│   └── jtdb_code_search.py       # AIS コード意味検索（スタンドアロン）
 ├── output/
 │   ├── results_renamed/          # [1] OCR 生データ（部位/ページ単位）
 │   ├── merged/                   # [2] 統合済みフラット JSON（8 部位）

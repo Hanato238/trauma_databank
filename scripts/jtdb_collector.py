@@ -3,9 +3,8 @@
 日本外傷データバンク（JTDB）患者情報収集システム
 
 使い方:
-  uv run jtdb_collector.py                       # 対話モード（新規）
-  uv run jtdb_collector.py --resume <session_id> # セッション再開
-  uv run jtdb_collector.py --json                # NanoClaw用 JSON stdin/stdout モード
+  uv run scripts/jtdb_collector.py                       # 対話モード（新規）
+  uv run scripts/jtdb_collector.py --resume <session_id> # セッション再開
 """
 
 import os
@@ -17,11 +16,12 @@ from datetime import datetime
 from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).parent / ".env")
+load_dotenv(Path(__file__).parent / ".env")        # scripts/.env（開発時）
+load_dotenv(Path(__file__).parent.parent / ".env") # プロジェクトルートの .env
 
-SCHEMA_PATH  = Path(__file__).parent / "output" / "jtdb_schema.json"
-SESSIONS_DIR = Path(__file__).parent / "output" / "sessions"
-PATIENTS_DIR = Path(__file__).parent / "output" / "patients"
+SCHEMA_PATH  = Path(__file__).parent.parent / "docs" / "jtdb_schema.json"
+SESSIONS_DIR = Path(__file__).parent.parent / "output" / "sessions"
+PATIENTS_DIR = Path(__file__).parent.parent / "output" / "patients"
 
 # AIS部位フィールド（Phase 3でコーディング）
 AIS_FIELD_IDS = {70, 71, 72, 73, 74, 75}
@@ -200,56 +200,6 @@ injuries: {existing_injuries}
 def _pos(i: int) -> str:
     """1始まりの位置を1桁文字列に変換（10番目 → '0'）"""
     return str(i % 10)
-
-
-def format_question(missing_fields: list[dict], batch_size: int = 1) -> tuple[str, list[str]]:
-    """Gemini不要: フィールド定義から直接番号付き質問を生成する（JSONモード / NanoClaw用）"""
-    batch = missing_fields[:batch_size]
-    parts = []
-
-    for f in batch:
-        name   = f["name"]
-        ftype  = f.get("type", "text")
-        is_jcs = f.get("id") in JCS_FIELDS
-        multi  = "（複数可: スペース区切り）" if ftype == "multi_select" else ""
-
-        if f.get("choices"):
-            main_c  = [c for c in f["choices"] if c["value"] != 99]
-            has_unk = any(c["value"] == 99 for c in f["choices"]) or f.get("unknown_allowed")
-            unk_line = "\n  u. 不明" if has_unk else ""
-            use_pos = len(main_c) <= 10
-            opts = "\n".join(
-                f"  {_pos(i) if use_pos else str(c['value']):>3}. "
-                f"{_JCS_LABEL.get(c['value'], c['label']) if is_jcs else c['label']}"
-                for i, c in enumerate(main_c, 1)
-            )
-            parts.append(f"【{name}】{multi}\n{opts}{unk_line}")
-
-        elif f.get("choices_common"):
-            examples = f["choices_common"]
-            main_ex  = [ex for ex in examples if ex != "不明"]
-            has_unk  = "不明" in examples or f.get("unknown_allowed")
-            unk_line = "\n  u. 不明" if has_unk else ""
-            opts = "\n".join(f"  {_pos(i)}. {ex}" for i, ex in enumerate(main_ex[:10], 1))
-            extra = ""
-            if len(main_ex) > 10:
-                extra = f"\n  ※ その他: {' / '.join(main_ex[10:])} は自由記述"
-            free  = "\n  ※ 番号 or 自由記述" + ("（複数: スペース区切り）" if ftype == "multi_select" else "")
-            parts.append(f"【{name}】\n{opts}{unk_line}{extra}{free}")
-
-        elif ftype == "number":
-            unit = f"（単位: {f['unit']}）" if f.get("unit") else ""
-            unk  = "（u=不明）" if f.get("unknown_allowed") else ""
-            parts.append(f"【{name}】{unit}{unk} を数値で入力してください")
-        elif ftype in ("date", "datetime"):
-            fmt = "yyyy/mm/dd hh:mm" if ftype == "datetime" else "yyyy/mm/dd"
-            parts.append(f"【{name}】（形式: {fmt}）")
-        elif ftype == "time":
-            parts.append(f"【{name}】（形式: hh:mm）")
-        else:
-            parts.append(f"【{name}】")
-
-    return "\n\n".join(parts), [str(f["id"]) for f in batch]
 
 
 # CLI対話用: 1フィールドを直接入力させる
@@ -831,200 +781,9 @@ def run_interactive(session: dict, schema: dict, client):
             save_updated_patient(patient_path, patient_data)
         except KeyboardInterrupt:
             print("\nAISコーディングを中断しました。")
-            print(f"後で再実行: uv run jtdb_ais_coder.py {patient_path}")
+            print(f"後で再実行: uv run jtdb-ais-coder {patient_path}")
     else:
-        print(f"後でAISコーディングを実行: uv run jtdb_ais_coder.py {base}.json")
-
-
-# ─── JSON モード（NanoClaw用）────────────────────────────────────────────────
-
-def run_json_mode(schema: dict, client):
-    """
-    stdin から JSON を読み、stdout に JSON を返す。
-
-    Input:
-      {"action": "start"}
-      {"action": "input", "session_id": "...", "text": "..."}
-      {"action": "confirm", "session_id": "..."}
-
-    Output:
-      {"status": "asking", "session_id": "...", "message": "...", "progress": {...}}
-      {"status": "done", "session_id": "...", "message": "...", "output_path": "..."}
-      {"status": "error", "message": "..."}
-    """
-    def out(obj):
-        print(json.dumps(obj, ensure_ascii=False), flush=True)
-
-    try:
-        req = json.loads(sys.stdin.readline())
-    except Exception as e:
-        out({"status": "error", "message": str(e)})
-        return
-
-    action = req.get("action")
-    required_fields = get_required_fields(schema)
-    ais_fields = get_ais_fields(schema)
-
-    if action == "start":
-        session = new_session()
-        save_session(session)
-        out({
-            "status": "asking",
-            "session_id": session["session_id"],
-            "message": "患者情報を自由に入力してください。\n例: 「65歳男性、交通事故、BP100、GCS12、右硬膜外血腫」",
-            "progress": {"filled": 0, "total": len(required_fields)},
-        })
-        return
-
-    session_id = req.get("session_id")
-    session = load_session(session_id) if session_id else None
-    if not session:
-        out({"status": "error", "message": f"セッション {session_id} が見つかりません"})
-        return
-
-    if action == "input":
-        text = req.get("text", "").strip()
-        if not text:
-            out({"status": "error", "message": "テキストが空です"})
-            return
-
-        try:
-            extracted = extract_from_text(text, required_fields, ais_fields, session, client)
-            merge_extracted(session, extracted)
-            save_session(session)
-        except Exception as e:
-            out({"status": "error", "message": str(e)})
-            return
-
-        missing = find_missing(session, required_fields)
-        total = len(required_fields)
-
-        # 損傷未収集なら損傷を聞く
-        if not any(v for v in session["injuries"].values()):
-            out({
-                "status": "asking",
-                "session_id": session_id,
-                "message": INJURY_QUESTION,
-                "progress": {"filled": total - len(missing), "total": total},
-            })
-            return
-
-        if not missing:
-            # 全項目収集完了 → 確認を促す
-            out({
-                "status": "confirming",
-                "session_id": session_id,
-                "message": f"全{total}項目の収集が完了しました。出力しますか？ (action: confirm を送信)",
-                "progress": {"filled": total, "total": total},
-            })
-            return
-
-        question, _ = format_question(missing, batch_size=1)
-
-        out({
-            "status": "asking",
-            "session_id": session_id,
-            "message": question,
-            "progress": {"filled": total - len(missing), "total": total},
-        })
-
-    elif action == "confirm":
-        base = save_output(session, schema)
-        scores = calculate_scores(session)
-        msg = (
-            f"患者記録を保存しました（Phase 2完了）。\n"
-            f"GCS: {scores['gcs']} / RTS: {scores['rts']}\n"
-            f"AISコーディングを行うには action: ais_auto を送信してください。"
-        )
-        out({
-            "status": "phase2_done",
-            "session_id": session_id,
-            "message": msg,
-            "output_path": str(base),
-            "scores": scores,
-        })
-
-    elif action == "ais_auto":
-        # NanoClaw用: Gemini最上位候補を自動採用してISS/TRISSを計算
-        matches = sorted(PATIENTS_DIR.glob(f"*_{session_id}.json"))
-        if not matches:
-            out({"status": "error", "message": f"患者ファイルが見つかりません: {session_id}"})
-            return
-        patient_path = matches[-1]
-        patient_data = json.loads(patient_path.read_text(encoding="utf-8"))
-
-        try:
-            from jtdb_ais_coder import (
-                load_codebook, suggest_ais_codes, calculate_iss,
-                calculate_rts, calculate_triss, save_updated_patient,
-                JTDB_TO_BODY_PARTS,
-            )
-            codebook = load_codebook()
-            injuries = patient_data.get("injuries", {})
-            ais_results: dict = {}
-            max_ais: dict = {}
-
-            for fid, body_parts in JTDB_TO_BODY_PARTS.items():
-                descs = [d for d in injuries.get(fid, []) if d]
-                if not descs:
-                    max_ais[fid] = 0
-                    ais_results[fid] = []
-                    continue
-                coded = []
-                for desc in descs:
-                    candidates = suggest_ais_codes(desc, body_parts, codebook, client)
-                    if candidates:
-                        top = candidates[0]
-                        coded.append({
-                            "description": desc,
-                            "code": top.get("code"),
-                            "japanese": top.get("japanese", ""),
-                            "description_ja": (top.get("description_ja") or "").strip(),
-                            "english": top.get("english", ""),
-                            "severity": top.get("severity", 0),
-                            "confidence": top.get("confidence", ""),
-                        })
-                ais_results[fid] = coded
-                max_ais[fid] = max((e["severity"] for e in coded if e.get("severity")), default=0)
-
-            fields = patient_data.get("patient", {})
-            def fval(k):
-                e = fields.get(str(k), {})
-                return None if e.get("unknown") else e.get("value")
-
-            gcs_e, gcs_v, gcs_m = fval(45), fval(46), fval(47)
-            gcs = (gcs_e + gcs_v + gcs_m
-                   if all(isinstance(x, int) for x in [gcs_e, gcs_v, gcs_m]) else None)
-            rts = calculate_rts(gcs, fval(38), fval(40))
-            iss = calculate_iss(max_ais)
-            triss_ps = calculate_triss(rts, iss, fval(2), fval(8) or 1)
-
-            patient_data["ais_codes"] = ais_results
-            patient_data["scores"] = {
-                "gcs": gcs, "rts": rts, "iss": iss, "triss_ps": triss_ps,
-                "ais_coding_status": "complete",
-                "max_ais_by_region": max_ais,
-            }
-            patient_data["meta"]["ais_coding_status"] = "complete"
-            save_updated_patient(patient_path, patient_data)
-
-            msg = (
-                f"AISコーディング完了。\n"
-                f"GCS:{gcs} / RTS:{rts} / ISS:{iss} / "
-                f"TRISS Ps:{f'{round(triss_ps*100,1)}%' if triss_ps else 'N/A'}"
-            )
-            out({
-                "status": "done",
-                "session_id": session_id,
-                "message": msg,
-                "output_path": str(patient_path),
-                "scores": patient_data["scores"],
-            })
-        except Exception as e:
-            out({"status": "error", "message": str(e)})
-
-    else:
-        out({"status": "error", "message": f"未知のアクション: {action}"})
+        print(f"後でAISコーディングを実行: uv run jtdb-ais-coder {base}.json")
 
 
 # ─── エントリポイント ─────────────────────────────────────────────────────────
@@ -1041,11 +800,6 @@ def main():
     schema = load_schema()
 
     args = sys.argv[1:]
-
-    # JSON モード（NanoClaw用）
-    if "--json" in args:
-        run_json_mode(schema, client)
-        return
 
     # 既存セッション再開
     session = None
@@ -1067,7 +821,7 @@ def main():
         run_interactive(session, schema, client)
     except KeyboardInterrupt:
         print("\n\n中断しました。セッションは保存されています。")
-        print(f"再開: uv run jtdb_collector.py --resume {session['session_id']}")
+        print(f"再開: uv run scripts/jtdb_collector.py --resume {session['session_id']}")
 
 
 if __name__ == "__main__":

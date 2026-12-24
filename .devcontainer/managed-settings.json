@@ -4,9 +4,15 @@
   "allowManagedHooksOnly": true,
   "allowManagedMcpServersOnly": true,
   "allowedMcpServers": [
-    { "serverName": "github" }
+    { "serverName": "filesystem" },
+    { "serverName": "memory" },
+    { "serverName": "sequential-thinking" },
+    { "serverName": "fetch" },
+    { "serverName": "git" },
+    { "serverName": "github" },
+    { "serverName": "agy-bridge" }
   ],
-  "enabledMcpjsonServers": ["github"],
+  "enabledMcpjsonServers": ["filesystem", "memory", "sequential-thinking", "fetch", "git", "github", "agy-bridge"],
   "permissions": {
     "disableBypassPermissionsMode": "disable",
     "deny": [

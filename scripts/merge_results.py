@@ -11,8 +11,9 @@ AIS 2005 results_renamed/ の各部位JSONを統合するスクリプト
 import json
 from pathlib import Path
 
-RESULTS_DIR = Path("/workspace/output/results_renamed")
-OUTPUT_DIR  = Path("/workspace/output/merged")
+PROJECT_ROOT = Path(__file__).parent.parent
+RESULTS_DIR = PROJECT_ROOT / "output" / "results_renamed"
+OUTPUT_DIR  = PROJECT_ROOT / "output" / "merged"
 
 BODY_PARTS = [
     "head", "face", "neck", "thorax",
