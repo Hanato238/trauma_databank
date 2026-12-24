@@ -21,6 +21,9 @@ services:
 
         COPY --chown=node:node zellij-layout.kdl /home/node/.config/zellij/layouts/default.kdl
 
+        # sqlite3 - スクリプトが作る SQLite のファイルをコンテナの中で確かめるため。
+        RUN apt-get update && apt-get install -y --no-install-recommends sqlite3 && rm -rf /var/lib/apt/lists/*
+
         USER node
     volumes:
       - ..:/workspace:cached
